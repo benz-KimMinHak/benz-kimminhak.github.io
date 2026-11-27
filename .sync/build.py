@@ -86,6 +86,7 @@ KEYS = {  # 정보.json 칸 → 안에서 쓰는 이름
     "사이트이름": "brand", "경력년수": "years", "누적출고": "sold", "소개글": "about",
     "유튜브": "youtube", "유튜브_이름": "youtube_name", "인스타그램": "instagram",
     "네이버블로그": "naver_blog", "구글블로그": "google_blog", "구글블로그_이름": "google_blog_name",
+    "티스토리": "tistory", "티스토리_이름": "tistory_name",
     "네이버플레이스ID": "place_id", "네이버_사이트인증": "naver_verify",
     "깃허브": "github", "사이트주소": "site", "아이콘글자": "icon_text", "로고": "logo",
 }
@@ -118,6 +119,11 @@ def load_me(path):
         gh = me["github"] = f"{gh}/{gh.lower()}.github.io"
     if not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", gh):
         raise BuildError(f"「깃허브」는 영문·숫자·하이픈만 씁니다(예: benz-kim): {gh!r}")
+    if me.get("tistory"):  # 티스토리 = 구글 블로그 칸을 빌려 쓴다(칸 이름·설명 글자만 바꿈)
+        if me.get("google_blog"):
+            raise BuildError("「구글블로그」와 「티스토리」는 같은 칸을 써서 둘 중 하나만 적을 수 있습니다")
+        me["google_blog"] = me["tistory"]
+        me["google_blog_name"] = me.get("tistory_name") or me.get("google_blog_name") or ""
     for k, v in me.items():
         if isinstance(v, str) and BAD_CHARS.search(v):
             raise BuildError(f"「{k}」 칸에 쓸 수 없는 글자(< > \" ' \\ `)가 있습니다: {v!r}")
@@ -160,7 +166,7 @@ def load_me(path):
     ig = me.get("instagram") or ""
     mm = re.search(r"instagram\.com/([A-Za-z0-9._]+)", ig)
     me["instagram_handle"] = "@" + mm.group(1) if mm else "Instagram"
-    me["google_blog_name"] = me.get("google_blog_name") or f"{me['who']} 구글 블로그"
+    me["google_blog_name"] = me.get("google_blog_name") or f"{me['who']} {'블로그' if me.get('tistory') else '구글 블로그'}"
     if me.get("place_id"):
         me["place"] = f"https://m.place.naver.com/place/{me['place_id']}/review/visitor"
     me["same_dealer"] = me["dealer"] == M["dealer"]
@@ -270,6 +276,11 @@ def patch_index(html, me):
     # 채널 칸 제목
     html = html.replace('<h3 class="panel__t">@getbenzck</h3>', f'<h3 class="panel__t">{me["instagram_handle"]}</h3>')
     html = html.replace('<h3 class="panel__t">후후프로</h3>', f'<h3 class="panel__t">{me["google_blog_name"]}</h3>')
+    if me.get("tistory"):
+        html = must(html, '<span class="panel__k">GOOGLE BLOG</span>', '<span class="panel__k">TISTORY BLOG</span>', w)
+        html = must(html, '<p class="panel__d">같은 내용을 구글 검색에서도 찾으실 수 있게 따로 정리해 둔 기록입니다.</p>',
+                    '<p class="panel__d">신차 라인업과 트림별 사양 분석, 이번 달 구매 혜택과 인기 차종을 사진과 함께 정리해 올립니다.</p>', w)
+        html = must(html, '<span class="panel__go">구글 블로그 보러가기 →</span>', '<span class="panel__go">블로그 보러가기 →</span>', w)
     html = html.replace('<h3 class="panel__t">별주행 벤츠</h3>', f'<h3 class="panel__t">{me["youtube_name"]}</h3>')
     html = html.replace('<span class="ncard__k">YOUTUBE</span><span class="ncard__t" style="display:block">별주행 벤츠<br>',
                         f'<span class="ncard__k">YOUTUBE</span><span class="ncard__t" style="display:block">{me["youtube_name"]}<br>')
@@ -309,6 +320,8 @@ def patch_app(js, me):
     js = must(js, "<br>유튜브 · 별주행 벤츠", f"<br>유튜브 · {me['youtube_name']}" if me.get("youtube") else "", w)
     en = me["name_en"]
     js = must(js, "<span>| Hong Chang Ki</span>", f"<span>| {en}</span>" if en else "", w)
+    if me.get("tistory"):
+        js = must(js, 'rel="noopener">구글 블로그</a>', 'rel="noopener">티스토리 블로그</a>', w)
     if me.get("logo") == "삼각별":  # 로고에 이름·직함·전시장이 있으니 옆 작은 글씨는 딜러사만
         js = must(js, f'<span class="brand__sub">메르세데스-벤츠 공식딜러 {M["dealer"]}<br><b>{M["showroom"]} {M["name"]} {M["title"]}</b></span>',
                   f'<span class="brand__sub">메르세데스-벤츠 공식딜러<br><b>{me["dealer"]}</b></span>', w)
