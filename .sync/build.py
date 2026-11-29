@@ -25,6 +25,8 @@ M = {
     "address": "인천광역시 남동구 인주대로 651",
     "tel": "01031130328", "tel_txt": "010-3113-0328",
     "kakao": "https://open.kakao.com/o/s35suoRh", "kakao_id": "hck0328",
+    "kakao_booking": "https://open.kakao.com/o/sDa2IS9f",  # 11-30 예약 화면 카톡 버튼 전용 오픈채팅(「벤츠구매 문의」)
+    "naver_wa": "8938471637f898",                          # 11-30 네이버 애널리틱스(모든 html 끝)
     "brand": "별주행 벤츠", "brand_mark": "별주행<i>벤츠</i>", "brand_a": "별주행",
     "site": "https://benz-ck.github.io/",
     "naver_verify": "cd3e95f1aee783078894ffd189e816827ba3cdc7",
@@ -57,7 +59,7 @@ SOCIAL = {
 LEAK_ALWAYS = [
     "홍창기", "Hong Chang Ki", "HONG CHANG KI", "3113-0328", "31130328", "s35suoRh", "hck0328",
     "getbenzck", "hoohoopro", "후후프로", "별주행", "%EB%B3%84%EC%A3%BC%ED%96%89",
-    "UC8a-0rSyQFr0cpOZ9tIpy5A", "blog.naver.com/benz-ck", "11641231", "1083906",
+    "UC8a-0rSyQFr0cpOZ9tIpy5A", "blog.naver.com/benz-ck", "11641231", "1083906", "sDa2IS9f", "8938471637f898",
     M["naver_verify"], "GLC 300 4MATIC 쿠페 출고", "benz-ck",
 ]
 # 딜러사·전시장이 다를 때만 검사
@@ -88,6 +90,7 @@ KEYS = {  # 정보.json 칸 → 안에서 쓰는 이름
     "네이버블로그": "naver_blog", "구글블로그": "google_blog", "구글블로그_이름": "google_blog_name",
     "티스토리": "tistory", "티스토리_이름": "tistory_name",
     "네이버플레이스ID": "place_id", "네이버_사이트인증": "naver_verify",
+    "네이버_애널리틱스": "naver_wa", "카카오톡_예약": "kakao_booking",
     "깃허브": "github", "사이트주소": "site", "아이콘글자": "icon_text", "로고": "logo",
 }
 REQUIRED = ["name", "title", "dealer", "showroom", "address", "tel_txt", "kakao", "github"]
@@ -211,6 +214,13 @@ def patch_anchors(html, me, where):
 
 
 def patch_head(html, me, where):
+    # 11-30 네이버 애널리틱스 — 내 번호는 절대 안 넘긴다. 그 사람 번호(「네이버_애널리틱스」)가 있으면 바꾸고, 없으면 스크립트째 뺀다
+    na = re.compile(r'<script[^>]*src="//wcs\.pstatic\.net/wcslog\.js"></script>\s*<script[^>]*>(?:(?!</script>).)*?'
+                    + re.escape(M["naver_wa"]) + r'.*?</script>\n?', re.S)
+    if me.get("naver_wa"):
+        html = html.replace(f'wcs_add["wa"] = "{M["naver_wa"]}"', f'wcs_add["wa"] = "{me["naver_wa"]}"')
+    else:
+        html = na.sub("", html)
     html = re.sub(r"<!--.*?-->\n?", "", html, flags=re.S)  # 개발 메모 주석은 내보내지 않는다
     tag = f'<meta name="naver-site-verification" content="{M["naver_verify"]}" />'
     if tag in html:
@@ -340,6 +350,7 @@ def patch_data(js, me):
 def generic_pairs(me):
     p = [
         (M["site"], me["site"]),
+        (M["kakao_booking"], me.get("kakao_booking") or me["kakao"]),  # 예약 전용 카톡 → 그 사람 것(없으면 보통 오픈채팅)
         (M["kakao"], me["kakao"]),
         (M["tel"], me["tel"]),
         (M["tel_txt"], me["tel_txt"]),
